@@ -74,11 +74,20 @@ import app.oltnm.ui.factoryOf
 import app.oltnm.ui.theme.LocalOltnSemantics
 import app.oltnm.util.HtmlText
 
-private enum class SearchTab(@StringRes val labelRes: Int) {
+internal enum class SearchTab(@StringRes val labelRes: Int) {
     Discover(R.string.discover),
     Accounts(R.string.search_accounts),
     Hashtags(R.string.search_hashtags),
     Posts(R.string.search_posts)
+}
+
+internal fun searchTabForQuery(query: String): SearchTab {
+    val trimmed = query.trim()
+    return when {
+        trimmed.startsWith("@") -> SearchTab.Accounts
+        trimmed.startsWith("#") -> SearchTab.Hashtags
+        else -> SearchTab.Posts
+    }
 }
 
 @Composable
@@ -117,8 +126,11 @@ fun SearchScreen(
     val openUrl = rememberOpenUrl()
     var tab by remember { mutableStateOf(SearchTab.Discover) }
     val submitSearch: () -> Unit = {
-        tab = SearchTab.Accounts
-        viewModel.search()
+        val query = state.query.trim()
+        if (query.isNotEmpty()) {
+            tab = searchTabForQuery(query)
+            viewModel.search()
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
