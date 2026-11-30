@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -310,14 +311,16 @@ private fun QuotedStatusPreview(
         }
         if (content.isNotBlank()) {
             val quoteText = rememberEmojiText(content, original.emojis)
-            Text(
-                text = quoteText.text,
-                inlineContent = quoteText.inlineContent,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp)
-            )
+            SelectionContainer {
+                Text(
+                    text = quoteText.text,
+                    inlineContent = quoteText.inlineContent,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
     }
 }
@@ -359,12 +362,14 @@ private fun StatusBody(status: Status) {
     )
     if (body.isNotBlank()) {
         val emojiText = rememberStatusText(body, status.emojis)
-        Text(
-            text = emojiText.text,
-            inlineContent = emojiText.inlineContent,
-            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
-            modifier = Modifier.fillMaxWidth()
-        )
+        SelectionContainer {
+            Text(
+                text = emojiText.text,
+                inlineContent = emojiText.inlineContent,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
     MediaGrid(media = status.mediaAttachments)
     PollView(poll = status.poll)
