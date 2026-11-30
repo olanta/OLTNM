@@ -31,11 +31,11 @@ replay_pid*
 !debug.keystore
 /.release/
 
-# Build outputs
+# Build outputs and local release artifacts
 *.apk
 *.aab
 *.aar
-!dist/*.apk
+dist/
 
 # Reference checkouts used while building OLTNM (not part of this project)
 /moshidon/
