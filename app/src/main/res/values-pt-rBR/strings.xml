@@ -360,6 +360,10 @@
     <string name="filters_context_thread">Conversas</string>
     <string name="filters_context_account">Perfis</string>
     <string name="action_quote">Citar</string>
+    <string name="download">Baixar</string>
+    <string name="download_started">Download iniciado.</string>
+    <string name="download_failed">Não foi possível iniciar o download.</string>
+    <string name="download_permission">É preciso permissão de armazenamento para salvar este arquivo.</string>
     <string name="filtered_by">Filtrado por: %1$s</string>
     <string name="show">Mostrar</string>
 </resources>

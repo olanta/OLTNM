@@ -1,8 +1,17 @@
-﻿package app.oltnm.ui.components
+package app.oltnm.ui.components
 
+import android.Manifest
+import android.app.DownloadManager
+import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.widget.MediaController
+import android.widget.Toast
 import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,12 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import app.oltnm.R
 import app.oltnm.data.model.MediaAttachment
 import app.oltnm.ui.theme.LocalOltnSemantics
@@ -154,6 +166,34 @@ private fun MediaViewerDialog(
         initialPage = initialIndex.coerceIn(0, media.lastIndex),
         pageCount = { media.size }
     )
+    val context = LocalContext.current
+    var pendingDownload by remember { mutableStateOf<Int?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val index = pendingDownload
+        pendingDownload = null
+        if (granted && index != null) {
+            downloadMedia(context, media[index])
+        } else {
+            Toast.makeText(context, R.string.download_permission, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val downloadCurrent = {
+        val index = pagerState.currentPage
+        if (
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = index
+            permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            downloadMedia(context, media[index])
+        }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -181,18 +221,38 @@ private fun MediaViewerDialog(
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
 
-            IconButton(
-                onClick = onDismiss,
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.dismiss),
-                    tint = Color.White
-                )
+                IconButton(
+                    onClick = downloadCurrent,
+                    modifier = Modifier.background(
+                        Color.Black.copy(alpha = 0.45f),
+                        CircleShape
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.download),
+                        tint = Color.White
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.background(
+                        Color.Black.copy(alpha = 0.45f),
+                        CircleShape
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.dismiss),
+                        tint = Color.White
+                    )
+                }
             }
 
             val description = media[pagerState.currentPage].description
@@ -268,4 +328,56 @@ private fun MediaViewerPage(attachment: MediaAttachment) {
             }
         }
     }
+}
+
+private fun downloadMedia(context: Context, attachment: MediaAttachment) {
+    if (attachment.bestUrl.isBlank()) {
+        Toast.makeText(context, R.string.download_failed, Toast.LENGTH_SHORT).show()
+        return
+    }
+    val request = DownloadManager.Request(Uri.parse(attachment.bestUrl))
+        .setTitle(mediaFileName(attachment))
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setDestinationInExternalPublicDir(
+            Environment.DIRECTORY_DOWNLOADS,
+            mediaFileName(attachment)
+        )
+        .setMimeType(mediaMimeType(attachment))
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+    if (manager == null) {
+        Toast.makeText(context, R.string.download_failed, Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching { manager.enqueue(request) }
+        .onSuccess {
+            Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
+        }
+        .onFailure {
+            Toast.makeText(context, R.string.download_failed, Toast.LENGTH_SHORT).show()
+        }
+}
+
+private fun mediaFileName(attachment: MediaAttachment): String {
+    val extension = Uri.parse(attachment.bestUrl).lastPathSegment
+        ?.substringAfterLast('.', "")
+        ?.substringBefore('?')
+        ?.lowercase()
+        ?.takeIf { it.matches(Regex("[a-z0-9]{1,5}")) }
+        ?: when (attachment.type) {
+            "image" -> "jpg"
+            "video", "gifv" -> "mp4"
+            "audio" -> "mp3"
+            else -> "bin"
+        }
+    val id = attachment.id
+        .ifBlank { System.currentTimeMillis().toString() }
+        .replace(Regex("[^A-Za-z0-9_-]"), "_")
+    return "oltnm-$id.$extension"
+}
+
+private fun mediaMimeType(attachment: MediaAttachment): String = when (attachment.type) {
+    "image" -> "image/*"
+    "video", "gifv" -> "video/*"
+    "audio" -> "audio/*"
+    else -> "application/octet-stream"
 }
