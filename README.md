@@ -155,7 +155,7 @@ OLTN Mobile follows [Semantic Versioning 2.0.0](https://semver.org/).
 `versionName` is the SemVer source of truth; `versionCode` is a separate
 monotonically increasing Android update counter.
 
-The current release is **1.5.0** (`versionCode = 11`).
+The current release is **1.6.0** (`versionCode = 12`).
 
 ## Contributing
 
